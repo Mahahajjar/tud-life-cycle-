@@ -1,0 +1,672 @@
+
+<style>
+  :root {
+    --phase-gap: 32px;
+    --node-r: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; }
+
+  #mindmap-wrap {
+    width: 100%;
+    padding: 16px 0 24px;
+    font-family: var(--font-sans, sans-serif);
+    overflow-x: auto;
+  }
+
+  /* ─── HEADER ─── */
+  .mm-header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .mm-header h1 {
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    letter-spacing: .02em;
+  }
+  .mm-header p {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-top: 4px;
+  }
+
+  /* ─── TIMELINE SPINE ─── */
+  #timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0 24px;
+  }
+
+  /* ─── SPINE LINE ─── */
+  .spine-line {
+    position: absolute;
+    left: 50%;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: var(--color-border-secondary);
+    transform: translateX(-1px);
+    z-index: 0;
+  }
+
+  /* ─── PHASE BLOCK ─── */
+  .phase {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 0;
+    min-height: 60px;
+    z-index: 1;
+  }
+  .phase.phase-left { flex-direction: row; }
+  .phase.phase-right { flex-direction: row-reverse; }
+  .phase.phase-center { flex-direction: column; align-items: center; }
+
+  /* ─── PHASE BADGE (center spine) ─── */
+  .phase-badge {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    transition: transform .15s;
+  }
+  .phase-badge:hover { transform: translateX(-50%) scale(1.08); }
+  .phase-badge .badge-dot {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 500;
+    border: 2px solid var(--color-border-tertiary);
+    background: var(--color-background-primary);
+    color: var(--color-text-primary);
+    transition: background .2s, border-color .2s;
+    position: relative; z-index: 2;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .phase-badge .badge-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-align: center;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    background: var(--color-background-primary);
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+
+  /* ─── PHASE CARD ─── */
+  .phase-card {
+    width: calc(50% - 40px);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    background: var(--color-background-primary);
+    padding: 14px 16px 12px;
+    cursor: pointer;
+    transition: border-color .2s, transform .15s, box-shadow .2s;
+    position: relative;
+  }
+  .phase-card:hover {
+    border-color: var(--color-border-primary);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(0,0,0,.06);
+  }
+  .phase-left .phase-card { margin-right: auto; }
+  .phase-right .phase-card { margin-left: auto; }
+
+  /* connector nub */
+  .phase-card::after {
+    content: '';
+    position: absolute;
+    top: 18px;
+    width: 16px; height: 1px;
+    background: var(--color-border-secondary);
+  }
+  .phase-left .phase-card::after { right: -17px; }
+  .phase-right .phase-card::after { left: -17px; }
+
+  .phase-card .card-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .phase-card .card-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .phase-card .card-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    line-height: 1.3;
+  }
+  .phase-card .card-sub {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    margin-top: 1px;
+  }
+
+  /* ─── STEP TAGS ─── */
+  .steps-grid {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    margin-top: 6px;
+  }
+  .step-tag {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: 20px;
+    padding: 3px 8px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .step-tag:hover {
+    background: var(--color-background-tertiary);
+    color: var(--color-text-primary);
+    border-color: var(--color-border-secondary);
+  }
+
+  /* ─── STRUCTURE BADGES ─── */
+  .struct-row {
+    display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px;
+  }
+  .struct-badge {
+    font-size: 10px; font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 10px;
+    border: 0.5px solid;
+  }
+  .struct-st1 { color: #533AB7; background: #EEEDFE; border-color: #AFA9EC; }
+  .struct-st2 { color: #0F6E56; background: #E1F5EE; border-color: #5DCAA5; }
+  .struct-st3 { color: #993C1D; background: #FAECE7; border-color: #F0997B; }
+
+  /* ─── OWNER CHIPS ─── */
+  .owner-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .owner-chip {
+    font-size: 10px; font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border: 0.5px solid var(--color-border-info);
+  }
+
+  /* ─── GATE MARKERS ─── */
+  .gate-row {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 0.5px solid var(--color-border-tertiary);
+  }
+  .gate-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .gate-dot.g-green { background: #1D9E75; }
+  .gate-dot.g-amber { background: #BA7517; }
+  .gate-dot.g-red   { background: #E24B4A; }
+  .gate-text { font-size: 10px; color: var(--color-text-secondary); }
+
+  /* ─── DECISION DIAMOND (center) ─── */
+  .decision-block {
+    display: flex; justify-content: center; align-items: center;
+    padding: 10px 0 8px;
+    position: relative; z-index: 2;
+  }
+  .decision-diamond {
+    width: 90px; height: 44px;
+    background: var(--color-background-warning);
+    border: 0.5px solid var(--color-border-warning);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 500;
+    color: var(--color-text-warning);
+    text-align: center;
+    position: relative; z-index: 10;
+    cursor: pointer;
+    transition: transform .15s;
+  }
+  .decision-diamond:hover { transform: scale(1.05); }
+
+  .decision-arms {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%,-50%);
+    width: 280px; height: 1px;
+    background: var(--color-border-secondary);
+    z-index: 0;
+  }
+  .decision-label-l, .decision-label-r {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 10px; color: var(--color-text-secondary); font-weight: 500;
+  }
+  .decision-label-l { left: 0; }
+  .decision-label-r { right: 0; text-align: right; }
+
+  /* ─── PASS BLOCK ─── */
+  .pass-block {
+    width: calc(50% - 40px);
+    border: 0.5px dashed var(--color-border-tertiary);
+    border-radius: var(--border-radius-md);
+    background: var(--color-background-secondary);
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* ─── COLLAPSE TOGGLE ─── */
+  .expand-hint {
+    font-size: 10px;
+    color: var(--color-text-tertiary);
+    margin-top: 5px;
+    display: flex; align-items: center; gap: 3px;
+  }
+  .expand-hint i { font-size: 11px; }
+
+  /* ─── PHASE COLOR THEMES ─── */
+  .theme-opp   .badge-dot { background: #EEEDFE; border-color: #7F77DD; color: #3C3489; }
+  .theme-dev   .badge-dot { background: #E1F5EE; border-color: #1D9E75; color: #085041; }
+  .theme-design .badge-dot { background: #E6F1FB; border-color: #378ADD; color: #0C447C; }
+  .theme-permit .badge-dot { background: #FAEEDA; border-color: #BA7517; color: #633806; }
+  .theme-contract .badge-dot { background: #FAECE7; border-color: #D85A30; color: #4A1B0C; }
+  .theme-construct .badge-dot { background: #EAF3DE; border-color: #639922; color: #173404; }
+  .theme-handover .badge-dot { background: #FBEAF0; border-color: #D4537E; color: #4B1528; }
+
+  .theme-opp    .card-icon { background: #EEEDFE; color: #534AB7; }
+  .theme-dev    .card-icon { background: #E1F5EE; color: #0F6E56; }
+  .theme-design .card-icon { background: #E6F1FB; color: #185FA5; }
+  .theme-permit .card-icon { background: #FAEEDA; color: #854F0B; }
+  .theme-contract .card-icon { background: #FAECE7; color: #993C1D; }
+  .theme-construct .card-icon { background: #EAF3DE; color: #3B6D11; }
+  .theme-handover .card-icon { background: #FBEAF0; color: #993556; }
+
+  .theme-opp .phase-card     { border-color: #CEC BF6; }
+  .theme-dev .phase-card     { border-color: #9FE1CB; }
+  .theme-design .phase-card  { border-color: #B5D4F4; }
+  .theme-permit .phase-card  { border-color: #FAC775; }
+  .theme-contract .phase-card{ border-color: #F5C4B3; }
+  .theme-construct .phase-card{ border-color: #C0DD97; }
+  .theme-handover .phase-card{ border-color: #F4C0D1; }
+
+  /* Spacers between phases */
+  .phase-spacer { height: 12px; position: relative; z-index: 1; }
+
+  /* ─── LEGEND ─── */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px 18px;
+    padding: 12px 16px;
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md);
+    background: var(--color-background-secondary);
+    margin: 20px 24px 0;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--color-text-secondary);
+  }
+  .legend-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+</style>
+
+<div id="mindmap-wrap">
+  <div class="mm-header">
+    <h1>TUD project lifecycle</h1>
+    <p>From opportunity identification to project handover — all phases, steps, owners, and gates</p>
+  </div>
+
+  <div id="timeline">
+    <div class="spine-line"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 0 — OPPORTUNITY                  -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-left theme-opp">
+      <div class="phase-card" onclick="sendPrompt('Tell me more about the Opportunity Assessment phase in TUD projects')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-bulb" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 0 — Opportunity assessment</div>
+            <div class="card-sub">Initial intake, classification &amp; feasibility</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does opportunity identification involve at TUD?')">Opportunity identified</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD classify project structure type at intake?')">Classify structure type</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is an initial feasibility screen at TUD?')">Initial feasibility screen</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does CEO alignment at concept stage mean?')">CEO alignment (FMH)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('When does marketing get engaged at concept stage?')">RR marketing input (concept gate)</span>
+        </div>
+        <div class="struct-row">
+          <span class="struct-badge struct-st1">St 1 — Fund / JV</span>
+          <span class="struct-badge struct-st2">St 2 — TUD owned / lease</span>
+          <span class="struct-badge struct-st3">St 3 — Hybrid</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-amber"></div>
+          <span class="gate-text">Gate 0: Proceed / Pass decision required before proposal prep</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-opp" style="top:18px">
+        <div class="badge-dot">0</div>
+        <div class="badge-label">Opportunity</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- DECISION: PROCEED OR PASS              -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-center" style="min-height:56px">
+      <div class="decision-block" style="width:100%;position:relative">
+        <div class="decision-arms">
+          <span class="decision-label-l">Pass — decline</span>
+          <span class="decision-label-r">Proceed to proposal</span>
+        </div>
+        <div class="decision-diamond" onclick="sendPrompt('How does TUD decide to proceed or pass on a new opportunity?')">
+          Proceed<br>or pass?
+        </div>
+      </div>
+    </div>
+
+    <div class="phase-spacer" style="height:6px"></div>
+
+    <!-- PASS SIDE NOTE -->
+    <div class="phase phase-right" style="min-height:40px">
+      <div class="pass-block">
+        <i class="ti ti-arrow-back-up" style="font-size:14px;flex-shrink:0" aria-hidden="true"></i>
+        <span>Opportunity archived — no further action required. Can be re-evaluated if conditions change.</span>
+      </div>
+      <div style="width:calc(50% - 40px)"></div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 1A — PROPOSAL (BD PREPARES)      -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-right theme-dev">
+      <div class="phase-card" onclick="sendPrompt('Tell me more about the Proposal and Negotiation phase at TUD')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-file-text" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 1A — Proposal &amp; negotiation</div>
+            <div class="card-sub">Business Development (AM) leads preparation</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does TUD include in a project proposal?')">Proposal prepared by BD (AM)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What financial elements are in a TUD proposal?')">Financial model &amp; IRR projection (SMB)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD negotiate project terms?')">Negotiation &amp; term alignment</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is the CEO approval threshold for TUD proposals?')">CEO approval (FMH)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What happens at contract signing at TUD?')">Contract signed</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AM — Fund &amp; BD Lead</span>
+          <span class="owner-chip">SMB — CFO</span>
+          <span class="owner-chip">FMH — Final sign-off</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-green"></div>
+          <span class="gate-text">Gate 1: Signed contract = mobilization approved — PMO opens project register</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-dev" style="top:18px">
+        <div class="badge-dot">1A</div>
+        <div class="badge-label">Proposal</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 1B — PERMITS, DESIGN, CONSULTANTS-->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-left theme-permit">
+      <div class="phase-card" onclick="sendPrompt('Walk me through Phase 1 of a TUD project — permits, design and consultant onboarding')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-license" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 1B — Permits, design &amp; consultant contracts</div>
+            <div class="card-sub">Mirrors Obhour Central timeline — 10-step sequence</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What happens at site visit and initial inspection for a TUD project?')">① Site visit &amp; initial inspection</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD obtain a building permit?')">② Building permit issuance</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does project budget preparation involve at TUD?')">③ Project budget preparation</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is the project signboard step?')">④ Project signboard</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does excavation BoQ and plans mean for a TUD project?')">⑤ Excavation &amp; site works BoQ + plans</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD appoint retail or specialist consultants?')">⑥ Consultant appointment (retail)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is the mobilization and excavation step at TUD?')">⑦ Mobilization &amp; excavation (Golden Safety)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is a final stamped BoQ?')">⑧ Final stamped BoQ</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD tender and sign contractor contracts?')">⑨ Tender &amp; sign contractors contract</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What marks construction start on a TUD project?')">⑩ Construction start</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AA — Development Lead</span>
+          <span class="owner-chip">PMO (SB / MH / NS)</span>
+          <span class="owner-chip">SMB — Cost sign-off</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-amber"></div>
+          <span class="gate-text">Gate 2: Final stamped BoQ + signed contractor = construction mobilization approved</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-permit" style="top:18px">
+        <div class="badge-dot">1B</div>
+        <div class="badge-label">Permits</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 2 — DESIGN DEVELOPMENT           -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-right theme-design">
+      <div class="phase-card" onclick="sendPrompt('Tell me about the design development phase at TUD projects')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-pencil-ruler" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 2 — Design development</div>
+            <div class="card-sub">Concept → Schematic → Developed → Tender design</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is concept design at TUD?')">Concept design</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is schematic design approval at TUD?')">Schematic design + CEO approval</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD handle municipality design submissions?')">Municipality submissions</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What are design comment cycles at TUD?')">Design comment cycles</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is a developed design in construction projects?')">Developed design (DD)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is tender design and IFC drawings?')">Tender / IFC drawings</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does RR marketing do during design phase?')">RR marketing &amp; brand alignment</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AA — Design oversight</span>
+          <span class="owner-chip">RR — Brand &amp; positioning</span>
+          <span class="owner-chip">FMH — Concept gate approval</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-green"></div>
+          <span class="gate-text">Gate 3: Issued-for-Construction drawings signed off before tender release</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-design" style="top:18px">
+        <div class="badge-dot">2</div>
+        <div class="badge-label">Design</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 3 — CONSTRUCTION                 -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-left theme-construct">
+      <div class="phase-card" onclick="sendPrompt('Walk me through the construction phase governance at TUD')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-crane" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 3 — Construction &amp; site delivery</div>
+            <div class="card-sub">Mobilization through practical completion</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What happens at contractor mobilization on site?')">Contractor mobilization on site</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD manage substructure and foundations?')">Substructure &amp; foundations</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is the superstructure phase in construction?')">Superstructure</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What are MEP works in a building project?')">MEP rough-in works</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is an envelope closure in construction?')">Envelope closure (facades, roof)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What are fit-out and finishing works?')">Fit-out &amp; finishing</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD monitor contractor KPIs during construction?')">Weekly contractor KPI review</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD track construction cost against BoQ?')">EVM — % complete vs spend</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is the RAID log review during construction?')">Monthly RAID log review (AA/AM/SMB)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is practical completion in a building project?')">Practical completion (PC)</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AA — Construction management</span>
+          <span class="owner-chip">PMO — Reporting &amp; RAID</span>
+          <span class="owner-chip">SMB — Cost control</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-green"></div>
+          <span class="gate-text">Gate 4: Practical completion certificate + snag list resolved = handover trigger</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-construct" style="top:18px">
+        <div class="badge-dot">3</div>
+        <div class="badge-label">Construction</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 4 — COMMISSIONING + TESTING      -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-right theme-design">
+      <div class="phase-card" onclick="sendPrompt('What happens during commissioning and testing at a TUD project?')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-checkup-list" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 4 — Commissioning &amp; testing</div>
+            <div class="card-sub">Systems validation before handover</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is MEP commissioning?')">MEP systems commissioning</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is a snagging survey?')">Snagging survey &amp; defect log</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What safety inspections are required before handover?')">Safety &amp; fire inspections</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What municipality approvals are needed for occupancy?')">Municipality occupancy permits</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is a defect correction period in construction?')">Defect correction period</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What documents are handed over to the client or FM?')">O&amp;M manuals &amp; as-built drawings</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AA — Technical sign-off</span>
+          <span class="owner-chip">AM — FM transition (St 2)</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-amber"></div>
+          <span class="gate-text">Gate 5: All snags cleared + occupancy permit received before handover meeting</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-design" style="top:18px">
+        <div class="badge-dot">4</div>
+        <div class="badge-label">Testing</div>
+      </div>
+    </div>
+
+    <div class="phase-spacer"></div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- PHASE 5 — HANDOVER                     -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase phase-left theme-handover">
+      <div class="phase-card" onclick="sendPrompt('Walk me through the handover phase at TUD — what are all the steps?')">
+        <div class="card-header">
+          <div class="card-icon"><i class="ti ti-transfer" aria-hidden="true"></i></div>
+          <div>
+            <div class="card-title">Phase 5 — Handover</div>
+            <div class="card-sub">Formal transfer to client, FM, or fund operator</div>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What does a pre-handover walkthrough involve?')">Pre-handover walkthrough (client)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is a formal handover meeting?')">Formal handover meeting</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What keys and documents are transferred at handover?')">Keys, certificates &amp; warranties transfer</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What communication does TUD send to buyers or tenants at handover?')">Buyer / tenant communication (RR)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is defects liability in property handover?')">Defects liability period start</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('What is post-handover investor reporting at TUD?')">Investor close-out report (AM/SMB)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD capture lessons learned at project close?')">Lessons learned (PMO)</span>
+          <span class="step-tag" onclick="event.stopPropagation();sendPrompt('How does TUD gather post-handover feedback from buyers or tenants?')">Post-handover feedback loop</span>
+        </div>
+        <div class="owner-row">
+          <span class="owner-chip">AA — Technical handover</span>
+          <span class="owner-chip">AM — Commercial close-out</span>
+          <span class="owner-chip">RR — Customer comms</span>
+          <span class="owner-chip">PMO — Lessons learned</span>
+          <span class="owner-chip">SMB — Financial close</span>
+        </div>
+        <div class="gate-row">
+          <div class="gate-dot g-green"></div>
+          <span class="gate-text">Gate 6: Signed handover certificate + investor close-out report = project closed</span>
+        </div>
+      </div>
+      <div class="phase-badge theme-handover" style="top:18px">
+        <div class="badge-dot">5</div>
+        <div class="badge-label">Handover</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- END NODE                               -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="phase-spacer" style="height:18px"></div>
+    <div style="display:flex;justify-content:center;position:relative;z-index:2">
+      <div style="
+        background: var(--color-background-success);
+        border: 0.5px solid var(--color-border-success);
+        color: var(--color-text-success);
+        border-radius: 20px;
+        padding: 5px 20px;
+        font-size: 12px;
+        font-weight: 500;
+        display:flex;align-items:center;gap:6px;
+        cursor:pointer;
+      " onclick="sendPrompt('What happens after a TUD project is handed over? Post-occupancy and FM transition?')">
+        <i class="ti ti-circle-check" style="font-size:14px" aria-hidden="true"></i>
+        Project closed — FM transition / post-occupancy begins
+      </div>
+    </div>
+    <div class="phase-spacer" style="height:4px"></div>
+
+  </div><!-- /timeline -->
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- LEGEND                                 -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#534AB7"></div>Phase 0 — Opportunity</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Phase 1A — Proposal</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#BA7517"></div>Phase 1B — Permits &amp; consultants</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#185FA5"></div>Phase 2 — Design</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3B6D11"></div>Phase 3 — Construction</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#185FA5"></div>Phase 4 — Commissioning</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#993556"></div>Phase 5 — Handover</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#E24B4A"></div>Pass / decline</div>
+    <div class="legend-item"><span style="font-size:10px;color:var(--color-text-secondary)">Click any step tag to explore that topic →</span></div>
+  </div>
+
+</div>
